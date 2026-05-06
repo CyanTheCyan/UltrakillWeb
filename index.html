@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>ULTRAKILL | Unblocked</title>
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            height: 100%;
+            width: 100%;
+            background-color: black;
+        }
+
+        #unity-container {
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            top: 0;
+            left: 0;
+        }
+
+        #unity-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #loading-text {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            color: #ff0000; /* Ultrakill Red */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 24px;
+            z-index: 9999;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="loading-text">
+        Initializing System... Loading ULTRAKILL
+    </div>
+
+    <canvas id="unity-canvas" tabindex="-1" hidden></canvas>
+
+    <script src="https://cdn.jsdelivr.net/gh/genizy/web-port@latest/ultrakill/Build/ultrakill.loader.js"></script>
+
+    <script>
+        const canvas = document.querySelector("#unity-canvas");
+        const loadingText = document.querySelector("#loading-text");
+        const BASE_URL = "https://cdn.jsdelivr.net/gh/genizy/web-port@latest/ultrakill/";
+
+        // Handle scaling for Chromebooks and window resizing
+        function resizeCanvas() {
+            canvas.style.width = window.innerWidth + "px";
+            canvas.style.height = window.innerHeight + "px";
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Helper to build full URLs for the parts
+        function getParts(fileName, start, end) {
+            let parts = [];
+            for (let i = start; i <= end; i++) {
+                parts.push(`${BASE_URL}Build/${fileName}.part${i}`);
+            }
+            return parts;
+        }
+
+        // Improved file merging using modern async/await
+        async function mergeFiles(fileParts, label) {
+            try {
+                let buffers = [];
+                for (let i = 0; i < fileParts.length; i++) {
+                    loadingText.innerText = `FETCHING ${label} (PART ${i + 1}/${fileParts.length})`;
+                    const response = await fetch(fileParts[i]);
+                    if (!response.ok) throw new Error(`Network response was not ok for ${label}`);
+                    const data = await response.arrayBuffer();
+                    buffers.push(data);
+                }
+                return URL.createObjectURL(new Blob(buffers));
+            } catch (err) {
+                loadingText.innerText = "CRITICAL ERROR: FILE FETCH FAILED";
+                console.error(err);
+            }
+        }
+
+        // Main Bootloader
+        async function initGame() {
+            try {
+                const dataUrl = await mergeFiles(getParts("ultrakill.data.unityweb", 1, 4), "DATA");
+                const wasmUrl = await mergeFiles(getParts("ultrakill.wasm.unityweb", 1, 2), "ENGINE");
+
+                canvas.hidden = false;
+
+                createUnityInstance(canvas, {
+                    dataUrl: dataUrl,
+                    frameworkUrl: BASE_URL + "Build/ultrakill.framework.js.unityweb",
+                    codeUrl: wasmUrl,
+                    streamingAssetsUrl: "StreamingAssets",
+                    companyName: "Hakita and Cake Logic",
+                    productName: "ULTRAKILL",
+                    productVersion: "1.4",
+                    // Optimization for lower-end Chromebook hardware
+                    devicePixelRatio: Math.min(window.devicePixelRatio, 1.5), 
+                }).then((unityInstance) => {
+                    loadingText.remove();
+                }).catch((message) => {
+                    alert("Unity Error: " + message);
+                });
+            } catch (error) {
+                loadingText.innerText = "BOOT FAILURE: CHECK CONSOLE";
+            }
+        }
+
+        initGame();
+    </script>
+</body>
+
+</html>
